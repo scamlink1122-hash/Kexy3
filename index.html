@@ -10,62 +10,61 @@
 <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-database-compat.js"></script>
 
 <style>
-  :root{--accent:#0095f6;}
-  html,body{height:100%;margin:0;font-family:Arial;background:#000;}
+:root{--accent:#0095f6;}
+html,body{height:100%;margin:0;font-family:Arial;background:#000;}
 
-  /* PASSWORD SCREEN */
-  #passwordScreen{
-    position:fixed;inset:0;
-    background:url('https://wallpapers.com/images/hd/cryptic-japanese-hacker-code-gl49i6muqwnfzbst.jpg') no-repeat center/cover;
-    display:flex;flex-direction:column;align-items:center;justify-content:center;
-    z-index:999;color:white;
-  }
-  #passwordScreen::before{
-    content:'';position:absolute;inset:0;background:rgba(0,0,0,0.6);
-  }
-  #passwordScreen>*{z-index:2}
-  #passwordScreen h2{margin:0 0 12px;font-size:24px;}
-  #passwordScreen input{
-    width:140px;padding:12px;font-size:20px;text-align:center;border-radius:10px;border:none;
-  }
-  #passwordScreen button{
-    margin-top:12px;padding:10px 18px;border-radius:10px;border:none;background:var(--accent);color:#fff;
-  }
+/* PASSWORD SCREEN */
+#passwordScreen{
+  position:fixed;inset:0;
+  background:url('https://wallpapers.com/images/hd/cryptic-japanese-hacker-code-gl49i6muqwnfzbst.jpg') no-repeat center/cover;
+  display:flex;flex-direction:column;align-items:center;justify-content:center;
+  z-index:999;color:white;
+}
+#passwordScreen::before{
+  content:'';position:absolute;inset:0;background:rgba(0,0,0,0.6);
+}
+#passwordScreen>*{z-index:2}
+#passwordScreen h2{margin:0 0 12px;font-size:24px;}
+#passwordScreen input{
+  width:140px;padding:12px;font-size:20px;text-align:center;border-radius:10px;border:none;
+}
+#passwordScreen button{
+  margin-top:12px;padding:10px 18px;border-radius:10px;border:none;background:var(--accent);color:#fff;
+}
 
-  /* APP */
-  .app{display:none;flex-direction:column;height:100vh;padding:8px;box-sizing:border-box;}
+/* APP */
+.app{display:none;flex-direction:column;height:100vh;padding:8px;box-sizing:border-box;}
+.room-bar{
+  display:flex;gap:8px;background:#fff;padding:8px;border-radius:10px;
+}
+.room-bar input{flex:1;padding:8px;border:1px solid #ddd;border-radius:8px;}
+.room-bar button{padding:8px 12px;background:var(--accent);color:#fff;border:none;border-radius:8px;}
 
-  .room-bar{
-    display:flex;gap:8px;background:#fff;padding:8px;border-radius:10px;
-  }
-  .room-bar input{flex:1;padding:8px;border:1px solid #ddd;border-radius:8px;}
-  .room-bar button{padding:8px 12px;background:var(--accent);color:#fff;border:none;border-radius:8px;}
+/* VIDEO */
+.video-wrap{position:relative;flex:1;background:#000;border-radius:10px;overflow:hidden;}
+video{width:100%;height:100%;object-fit:cover;}
+#localVideo{
+  position:absolute;right:12px;bottom:120px;width:120px;height:160px;border-radius:10px;border:2px solid #fff;
+  z-index:20;cursor:move;object-fit:cover;transform:scaleX(-1);
+}
 
-  /* VIDEO */
-  .video-wrap{position:relative;flex:1;background:#000;border-radius:10px;overflow:hidden;}
-  video{width:100%;height:100%;object-fit:cover;}
+/* CONTROLS */
+.controls{
+  display:flex;gap:12px;justify-content:center;padding:10px;
+}
+.controls button{
+  width:70px;height:45px;background:#111;color:white;border:none;border-radius:999px;font-size:18px;
+}
+.controls .end{background:#ff3b30;}
 
-  #localVideo{
-    position:absolute;right:12px;bottom:120px;width:120px;height:160px;border-radius:10px;border:2px solid #fff;
-    z-index:20;cursor:move;object-fit:cover;transform:scaleX(-1);
-  }
-
-  .controls{
-    display:flex;gap:12px;justify-content:center;padding:10px;
-  }
-  .controls button{
-    width:70px;height:45px;background:#111;color:white;border:none;border-radius:999px;font-size:18px;
-  }
-  .controls .end{background:#ff3b30;}
-
-  /* CHAT */
-  .chat{
-    background:#fff;border-radius:12px;padding:8px;max-height:260px;display:flex;flex-direction:column;gap:6px;
-  }
-  .messages{flex:1;overflow:auto;}
-  .msg{padding:6px 10px;border-radius:10px;max-width:70%;}
-  .sent{background:#dcf8c6;margin-left:auto;}
-  .received{background:#eee;margin-right:auto;}
+/* CHAT */
+.chat{
+  background:#fff;border-radius:12px;padding:8px;max-height:260px;display:flex;flex-direction:column;gap:6px;
+}
+.messages{flex:1;overflow:auto;}
+.msg{padding:6px 10px;border-radius:10px;max-width:70%;}
+.sent{background:#dcf8c6;margin-left:auto;}
+.received{background:#eee;margin-right:auto;}
 </style>
 </head>
 <body>
@@ -259,26 +258,29 @@ copyBtn.onclick = ()=>{
   setTimeout(()=>copyBtn.textContent="Copy",1200);
 };
 
-// SCREEN SHARE
+// SCREEN SHARE FIXED
 shareScreenBtn.onclick = async () => {
   try {
     screenStream = await navigator.mediaDevices.getDisplayMedia({ video:true, audio:true });
-    const videoTrackNew = screenStream.getVideoTracks()[0];
+    const screenTrack = screenStream.getVideoTracks()[0];
     const sender = pc.getSenders().find(s => s.track && s.track.kind === "video");
-    await sender.replaceTrack(videoTrackNew);
+    await sender.replaceTrack(screenTrack);
     localVideo.srcObject = screenStream;
     shareScreenBtn.style.display="none";
     stopShareBtn.style.display="inline-block";
-    videoTrackNew.onended = stopScreenShare;
-  } catch(err){ console.error(err); }
+    screenTrack.onended = stopScreenShare;
+  } catch(err){
+    console.error("Screen share error:", err);
+    alert("Screen share failed. Use HTTPS or localhost and allow permissions.");
+  }
 };
 stopShareBtn.onclick = stopScreenShare;
 async function stopScreenShare(){
   if(!screenStream) return;
   screenStream.getTracks().forEach(t=>t.stop());
-  const videoTrackCam = localStream.getVideoTracks()[0];
+  const camTrack = localStream.getVideoTracks()[0];
   const sender = pc.getSenders().find(s => s.track && s.track.kind === "video");
-  await sender.replaceTrack(videoTrackCam);
+  await sender.replaceTrack(camTrack);
   localVideo.srcObject = localStream;
   shareScreenBtn.style.display="inline-block";
   stopShareBtn.style.display="none";
