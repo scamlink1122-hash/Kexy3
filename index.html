@@ -3,33 +3,21 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1" />
-<title>kexy (WebRTC + Firebase)</title>
+<title>Vkecy</title>
 
 <!-- Firebase SDK -->
 <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-database-compat.js"></script>
-<script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-auth-compat.js"></script>
 
 <style>
-:root{
-  --accent:#0095f6;
-  --bg-gradient: linear-gradient(135deg,#f09433 0%,#e6683c 25%,#dc2743 50%,#cc2366 75%,#bc1888 100%);
-}
+:root{--accent:#0095f6;--bg-gradient: linear-gradient(135deg,#f09433 0%,#e6683c 25%,#dc2743 50%,#cc2366 75%,#bc1888 100%);}
 html,body{height:100%;margin:0;font-family:Arial,Helvetica,sans-serif;background:var(--bg-gradient);-webkit-font-smoothing:antialiased;}
-/* AUTH SCREEN */
-#authScreen{
-  position:fixed;inset:0;background:rgba(0,0,0,0.9);display:flex;flex-direction:column;align-items:center;justify-content:center;z-index:9999;color:white;
-}
-#authScreen input{width:200px;padding:12px;margin:6px;border-radius:8px;border:none;outline:none;font-size:16px;}
-#authScreen button{margin-top:12px;padding:10px 18px;border-radius:8px;border:none;background:var(--accent);color:#fff;font-weight:600;cursor:pointer;}
-#authScreen p{margin-top:8px;font-size:14px;cursor:pointer;}
-/* ADMIN PANEL */
-#adminPanel{
-  position:fixed;bottom:10px;right:10px;z-index:99999;
-  background:#ffffffdd;padding:12px;border-radius:10px;display:none
-}
-#adminPanel button{padding:8px 16px;border:0;border-radius:6px;color:#fff;cursor:pointer;}
-#app{display:none;position:relative;width:100%;height:100vh;display:flex;flex-direction:column;gap:6px;box-sizing:border-box;padding:8px;}
+#passwordScreen{position:fixed;inset:0;background:rgba(0,0,0,0.85);display:flex;flex-direction:column;align-items:center;justify-content:center;z-index:9999;color:white;}
+#passwordScreen h2{margin:0 0 14px;font-size:22px;}
+#passwordScreen input{width:140px;padding:12px;font-size:20px;text-align:center;border-radius:10px;border:none;outline:none;}
+#passwordScreen button{margin-top:12px;padding:10px 18px;border-radius:10px;border:none;background:var(--accent);color:#fff;font-weight:600}
+
+.app{position:relative;width:100%;height:100vh;display:flex;flex-direction:column;gap:6px;box-sizing:border-box;padding:8px;}
 .room-bar{display:flex;gap:8px;align-items:center;background:rgba(255,255,255,0.9);padding:8px;border-radius:10px;}
 .room-bar input{flex:1;padding:8px;border-radius:8px;border:1px solid #ddd;}
 .room-bar button{padding:8px 10px;border-radius:8px;border:none;background:var(--accent);color:#fff;font-weight:600;}
@@ -50,31 +38,18 @@ video{display:block;object-fit:cover;width:100%;height:100%;}
 .chat-input input[type="text"]{flex:1;padding:10px;border-radius:10px;border:1px solid #ddd;outline:none;}
 .chat-input input[type="file"]{display:none;}
 .file-label{padding:10px 12px;border-radius:10px;background:var(--accent);color:#fff;cursor:pointer;}
-@media(min-width:900px){.app{max-width:900px;margin:10px auto;height:92vh} #localVideo{right:18px;bottom:120px}}
 </style>
 </head>
 <body>
 
-<!-- AUTH SCREEN -->
-<div id="authScreen">
-  <h2 id="authTitle">Sign Up</h2>
-  <input id="authEmail" type="email" placeholder="Email">
-  <input id="authPass" type="password" placeholder="Password">
-  <button id="authBtn">Sign Up</button>
-  <p id="authSwitch">Already have an account? Login</p>
-  <p id="authError"></p>
+<div id="passwordScreen">
+  <h2>Enter 4-Digit Password</h2>
+  <input id="passInput" maxlength="4" placeholder="****" inputmode="numeric" />
+  <button id="passBtn">Unlock</button>
+  <p id="passError" style="color:#ff8888;margin-top:10px"></p>
 </div>
 
-<!-- ADMIN PANEL -->
-<div id="adminPanel">
-  <h3 style="margin:0 0 8px">Admin Control</h3>
-  <button id="appOn" style="background:#28a745">ON</button>
-  <button id="appOff" style="background:#dc3545">OFF</button>
-  <p id="appStatusTxt"></p>
-</div>
-
-<!-- APP -->
-<div class="app" id="app">
+<div class="app" id="app" style="display:none">
   <div class="room-bar">
     <input id="roomLink" readonly placeholder="Room link will generate">
     <button id="copyBtn">Copy</button>
@@ -92,8 +67,9 @@ video{display:block;object-fit:cover;width:100%;height:100%;}
   <div class="chat">
     <div class="messages" id="messages"></div>
     <div class="chat-input">
-      <input type="text" id="textInput" placeholder="Type a message...">
-      <label class="file-label" title="Send image/video">📎
+      <input type="text" id="textInput" placeholder="Type a message..." />
+      <label class="file-label" title="Send image/video">
+        📎
         <input type="file" id="fileInput" accept="image/*,video/*">
       </label>
       <button id="sendBtn" style="padding:10px 12px;background:var(--accent);color:#fff;border:none;border-radius:8px">Send</button>
@@ -102,6 +78,7 @@ video{display:block;object-fit:cover;width:100%;height:100%;}
 </div>
 
 <script>
+// ---------------- Firebase ----------------
 const firebaseConfig = {
   apiKey: "AIzaSyCdaMeWKKI7P8_sNeVbjs4eRlnufQItlJI",
   authDomain: "video-call-a9749.firebaseapp.com",
@@ -114,62 +91,53 @@ const firebaseConfig = {
 };
 firebase.initializeApp(firebaseConfig);
 const db = firebase.database();
-const auth = firebase.auth();
 
-// ---- AUTH FLOW ----
-const authScreen = document.getElementById("authScreen");
-const authTitle = document.getElementById("authTitle");
-const authBtn = document.getElementById("authBtn");
-const authSwitch = document.getElementById("authSwitch");
-const authEmail = document.getElementById("authEmail");
-const authPass = document.getElementById("authPass");
-const authError = document.getElementById("authError");
-let isSignup = true;
-
-authSwitch.addEventListener("click", () => {
-  isSignup = !isSignup;
-  authTitle.textContent = isSignup?"Sign Up":"Login";
-  authBtn.textContent = isSignup?"Sign Up":"Login";
-  authSwitch.textContent = isSignup?"Already have an account? Login":"Don't have an account? Sign Up";
-});
-
-authBtn.addEventListener("click", () => {
-  const email = authEmail.value.trim();
-  const pass = authPass.value.trim();
-  if(isSignup){
-    auth.createUserWithEmailAndPassword(email,pass)
-      .then(()=>{authError.textContent="Signup successful! Please login."; isSignup=false; authTitle.textContent="Login"; authBtn.textContent="Login"; authSwitch.textContent="Don't have an account? Sign Up";})
-      .catch(err=>authError.textContent=err.message);
-  }else{
-    auth.signInWithEmailAndPassword(email,pass)
-      .then(()=>{authScreen.style.display="none"; checkAppStatus();})
-      .catch(err=>authError.textContent=err.message);
+// ---------------- App Status ----------------
+const accessRef = db.ref("appStatus");
+accessRef.on("value", snap => {
+  const status = snap.val();
+  if(status !== "on"){
+    document.body.innerHTML = ""; 
+    window.stop(); 
+    return;
+  } else {
+    initPasswordScreen();
   }
 });
 
-// ---- ADMIN PANEL ----
-const adminPanel = document.getElementById("adminPanel");
-const appOn = document.getElementById("appOn");
-const appOff = document.getElementById("appOff");
-const appStatusTxt = document.getElementById("appStatusTxt");
+// ---------------- Password ----------------
+function getTodayPassword(){
+  const d = new Date();
+  const day = String(d.getDate()).padStart(2,'0');
+  const month = String(d.getMonth()+1).padStart(2,'0');
+  return day+month;
+}
+const PASSWORD = getTodayPassword();
+const passScreen = document.getElementById('passwordScreen');
+const passInput = document.getElementById('passInput');
+const passBtn = document.getElementById('passBtn');
+const passError = document.getElementById('passError');
+const appDiv = document.getElementById('app');
+const roomLinkInput = document.getElementById('roomLink');
 
-if(location.search.includes("admin=1")) adminPanel.style.display="block";
-
-const accessRef = db.ref("control/appStatus");
-
-appOn.onclick = ()=>{accessRef.set("on"); appStatusTxt.innerText="Status: ON";}
-appOff.onclick = ()=>{accessRef.set("off"); appStatusTxt.innerText="Status: OFF";}
-
-// ---- CHECK APP STATUS BEFORE SHOWING APP ----
-function checkAppStatus(){
-  accessRef.on("value",snap=>{
-    const status = snap.val();
-    if(status==="on"){ document.getElementById("app").style.display="flex"; initApp();}
-    else{ document.getElementById("app").style.display="none"; alert("Website is OFF by admin.");}
-  });
+function initPasswordScreen(){
+  passScreen.style.display = 'flex';
+  passBtn.addEventListener('click', tryUnlock);
+  passInput.addEventListener('keydown', e => { if(e.key==='Enter') tryUnlock(); });
 }
 
-// ---- VIDEO + CHAT ELEMENTS ----
+function tryUnlock(){
+  if(passInput.value.trim()===PASSWORD){
+    passScreen.style.display='none';
+    appDiv.style.display='flex';
+    initApp();
+  } else {
+    passError.textContent='Wrong password';
+    setTimeout(()=>passError.textContent='',2000);
+  }
+}
+
+// ---------------- Video + Chat ----------------
 const remoteVideo = document.getElementById('remoteVideo');
 const localVideo = document.getElementById('localVideo');
 const switchBtn = document.getElementById('switchBtn');
@@ -180,99 +148,67 @@ const messagesDiv = document.getElementById('messages');
 const textInput = document.getElementById('textInput');
 const fileInput = document.getElementById('fileInput');
 const sendBtn = document.getElementById('sendBtn');
-const roomLinkInput = document.getElementById('roomLink');
 
 let localStream, pc, roomId;
 let muted=false, speakerOn=true, facingMode='user';
 
 function addMessage(text,type='received',fileType){
-  const el = document.createElement('div');
+  const el=document.createElement('div');
   el.className='msg '+(type==='sent'?'sent':'received');
   if(fileType){
-    if(fileType.startsWith('image')){const img=document.createElement('img'); img.src=text; img.style.maxWidth='220px'; img.style.borderRadius='8px'; el.appendChild(img);}
-    else if(fileType.startsWith('video')){const v=document.createElement('video'); v.src=text; v.controls=true; v.style.maxWidth='220px'; v.style.borderRadius='8px'; el.appendChild(v);}
+    if(fileType.startsWith('image')){ const img=document.createElement('img'); img.src=text; img.style.maxWidth='220px'; img.style.borderRadius='8px'; el.appendChild(img); }
+    else if(fileType.startsWith('video')){ const v=document.createElement('video'); v.src=text; v.controls=true; v.style.maxWidth='220px'; v.style.borderRadius='8px'; el.appendChild(v); }
     else el.textContent='[file]';
-  }else el.textContent=text;
+  } else el.textContent=text;
   messagesDiv.appendChild(el);
   messagesDiv.scrollTop=messagesDiv.scrollHeight;
 }
 
-async function startLocalStream(){try{localStream=await navigator.mediaDevices.getUserMedia({video:{facingMode},audio:true}); localVideo.srcObject=localStream;}catch(e){alert('Camera/Mic access required: '+e.message); console.error(e);}}
+async function startLocalStream(){
+  try{
+    localStream=await navigator.mediaDevices.getUserMedia({video:{facingMode}, audio:true});
+    localVideo.srcObject=localStream;
+  }catch(e){ alert('Camera/Mic access required: '+e.message); console.error(e); }
+}
 
 async function initApp(){
   await startLocalStream();
-  roomId = Math.random().toString(36).substring(2,10);
-  roomLinkInput.value = location.href+'?room='+roomId;
-  const urlParams = new URLSearchParams(location.search);
-  const joinRoom = urlParams.get('room');
-  if(joinRoom){roomId=joinRoom; joinCall(roomId);} else createCall(roomId);
-  setupChat();
+  roomId=Math.random().toString(36).substring(2,10);
+  roomLinkInput.value=location.href+'?room='+roomId;
 }
 
-async function createCall(id){
-  pc=new RTCPeerConnection();
-  localStream.getTracks().forEach(track=>pc.addTrack(track,localStream));
-  pc.ontrack=e=>{remoteVideo.srcObject=e.streams[0];};
-  pc.onicecandidate=e=>{if(e.candidate) db.ref('rooms/'+id+'/candidates').push(JSON.stringify(e.candidate));};
-  const offer=await pc.createOffer(); await pc.setLocalDescription(offer);
-  db.ref('rooms/'+id+'/offer').set(JSON.stringify(offer));
-  db.ref('rooms/'+id+'/answer').on('value',async snap=>{const answer=snap.val(); if(answer && !pc.currentRemoteDescription) await pc.setRemoteDescription(JSON.parse(answer));});
-  db.ref('rooms/'+id+'/candidates').on('child_added',snap=>{const c=JSON.parse(snap.val()); if(c) pc.addIceCandidate(c).catch(()=>{});});
-}
+// ---------------- Controls ----------------
+switchBtn.addEventListener('click', async ()=>{
+  facingMode = (facingMode==='user')?'environment':'user';
+  localStream.getTracks().forEach(t=>t.stop());
+  await startLocalStream();
+});
+muteBtn.addEventListener('click', ()=>{ muted=!muted; localStream.getAudioTracks().forEach(t=>t.enabled=!muted); muteBtn.textContent=muted?'🔇':'🎤'; });
+speakerBtn.addEventListener('click', ()=>{ speakerOn=!speakerOn; remoteVideo.muted=!speakerOn; speakerBtn.textContent=speakerOn?'🔊':'🔈'; });
+endBtn.addEventListener('click', ()=>{ location.reload(); });
 
-async function joinCall(id){
-  pc=new RTCPeerConnection();
-  localStream.getTracks().forEach(track=>pc.addTrack(track,localStream));
-  pc.ontrack=e=>{remoteVideo.srcObject=e.streams[0];};
-  const offerSnap=await db.ref('rooms/'+id+'/offer').get();
-  const offer=JSON.parse(offerSnap.val());
-  await pc.setRemoteDescription(offer);
-  const answer=await pc.createAnswer(); await pc.setLocalDescription(answer);
-  db.ref('rooms/'+id+'/answer').set(JSON.stringify(answer));
-  pc.onicecandidate=e=>{if(e.candidate) db.ref('rooms/'+id+'/candidates').push(JSON.stringify(e.candidate));};
-  db.ref('rooms/'+id+'/candidates').on('child_added',snap=>{const c=JSON.parse(snap.val()); if(c) pc.addIceCandidate(c).catch(()=>{});});
-}
-
-function setupChat(){
-  const chatRef=db.ref('rooms/'+roomId+'/chat');
-  chatRef.on('child_added',snap=>{const msg=snap.val(); addMessage(msg.text,'received',msg.fileType);});
-  sendBtn.addEventListener('click',sendMessage);
-  textInput.addEventListener('keydown',e=>{if(e.key==='Enter') sendMessage();});
-}
+sendBtn.addEventListener('click', sendMessage);
+textInput.addEventListener('keydown', e=>{ if(e.key==='Enter') sendMessage(); });
 
 function sendMessage(){
   const txt=textInput.value.trim();
   const file=fileInput.files[0];
   const chatRef=db.ref('rooms/'+roomId+'/chat');
-  if(txt){chatRef.push({text:txt}); addMessage(txt,'sent'); textInput.value='';}
+  if(txt){ chatRef.push({text:txt}); addMessage(txt,'sent'); textInput.value=''; }
   if(file){
     const MAX=8*1024*1024;
-    if(file.size>MAX){alert('File too large'); return;}
+    if(file.size>MAX){ alert('File too large'); return; }
     const reader=new FileReader();
-    reader.onload=()=>{chatRef.push({text:reader.result,fileType:file.type}); addMessage(reader.result,'sent',file.type);};
+    reader.onload=()=>{ chatRef.push({text:reader.result, fileType:file.type}); addMessage(reader.result,'sent',file.type); }
     reader.readAsDataURL(file);
     fileInput.value='';
   }
 }
 
-// ---- Controls ----
-switchBtn.addEventListener('click',async ()=>{
-  facingMode=(facingMode==='user')?'environment':'user';
-  localStream.getTracks().forEach(t=>t.stop());
-  await startLocalStream();
-});
-muteBtn.addEventListener('click',()=>{muted=!muted; localStream.getAudioTracks().forEach(t=>t.enabled=!muted); muteBtn.textContent=muted?'🔇':'🎤';});
-speakerBtn.addEventListener('click',()=>{speakerOn=!speakerOn; remoteVideo.muted=!speakerOn; speakerBtn.textContent=speakerOn?'🔊':'🔈';});
-endBtn.addEventListener('click',()=>{location.reload();});
-
-// ---- PIP swap ----
-localVideo.addEventListener('click',()=>{const isLocalMin=localVideo.classList.contains('minimized'); if(isLocalMin){localVideo.classList.remove('minimized'); remoteVideo.classList.remove('small');} else{localVideo.classList.add('minimized'); remoteVideo.classList.add('small');}});
-remoteVideo.addEventListener('click',()=>{if(remoteVideo.classList.contains('small')){remoteVideo.classList.remove('small'); localVideo.classList.remove('minimized');} else{remoteVideo.classList.add('small'); localVideo.classList.add('minimized');}});
-
-// ---- Copy Room Link ----
-document.getElementById('copyBtn').addEventListener('click',()=>{
-  if(roomLinkInput.value){navigator.clipboard.writeText(roomLinkInput.value).then(()=>{document.getElementById('copyBtn').textContent='Copied'; setTimeout(()=>document.getElementById('copyBtn').textContent='Copy',1200);});}
+// ---------------- Copy Link ----------------
+document.getElementById('copyBtn').addEventListener('click', ()=>{
+  if(roomLinkInput.value){ navigator.clipboard.writeText(roomLinkInput.value).then(()=>{copyBtn.textContent='Copied'; setTimeout(()=>copyBtn.textContent='Copy',1200);}); }
 });
 </script>
 </body>
-</html>
+  </html>
