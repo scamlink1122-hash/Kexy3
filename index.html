@@ -5,31 +5,30 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1" />
 <title>kexy</title>
 
-<!-- Firebase -->
+<!-- Firebase (compat) -->
 <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-database-compat.js"></script>
 
 <style>
 :root{--accent:#0095f6;}
 html,body{height:100%;margin:0;font-family:Arial;background:#000;}
 
-/* PASSWORD SCREEN */
-#passwordScreen{
+/* LOGIN / OTP SCREEN */
+#loginScreen{
   position:fixed;inset:0;
   background:url('https://wallpapers.com/images/hd/cryptic-japanese-hacker-code-gl49i6muqwnfzbst.jpg') no-repeat center/cover;
   display:flex;flex-direction:column;align-items:center;justify-content:center;
-  z-index:999;color:white;
+  z-index:999;color:white;padding:20px;
 }
-#passwordScreen::before{
-  content:'';position:absolute;inset:0;background:rgba(0,0,0,0.6);
+#loginScreen::before{content:'';position:absolute;inset:0;background:rgba(0,0,0,0.6);}
+#loginScreen>*{z-index:2}
+#loginScreen h2{margin:0 0 12px;font-size:24px;}
+#loginScreen input{
+  width:220px;padding:12px;font-size:18px;text-align:center;border-radius:10px;border:none;margin:6px 0;
 }
-#passwordScreen>*{z-index:2}
-#passwordScreen h2{margin:0 0 12px;font-size:24px;}
-#passwordScreen input{
-  width:140px;padding:12px;font-size:20px;text-align:center;border-radius:10px;border:none;
-}
-#passwordScreen button{
-  margin-top:12px;padding:10px 18px;border-radius:10px;border:none;background:var(--accent);color:#fff;
+#loginScreen button{
+  margin-top:8px;padding:10px 18px;border-radius:10px;border:none;background:var(--accent);color:#fff;
 }
 
 /* APP */
@@ -69,13 +68,22 @@ video{width:100%;height:100%;object-fit:cover;}
 </head>
 <body>
 
-<div id="passwordScreen">
-  <h2>Enter Password</h2>
-  <input id="passInput" maxlength="4">
-  <button id="passBtn">Unlock</button>
-  <p id="passError" style="color:#ff8888"></p>
+<!-- LOGIN / OTP Screen -->
+<div id="loginScreen">
+  <h2>Login with OTP</h2>
+  <input id="mobileInput" placeholder="Enter 10-digit mobile (e.g. 9876543210)" maxlength="10">
+  <button id="otpBtn">Send OTP</button>
+
+  <div id="otpArea" style="display:none;flex-direction:column;align-items:center;">
+    <input id="otpInput" placeholder="Enter OTP" maxlength="6">
+    <button id="verifyBtn" style="background:#28a745;">Verify OTP</button>
+  </div>
+
+  <div id="recaptcha-container" style="margin-top:8px;"></div>
+  <p id="loginError" style="color:#ff8888;"></p>
 </div>
 
+<!-- Main App (hidden until OTP verify) -->
 <div class="app" id="app">
   <div class="room-bar">
     <input id="roomLink" readonly>
@@ -108,7 +116,7 @@ video{width:100%;height:100%;object-fit:cover;}
 </div>
 
 <script>
-// Firebase
+// Firebase init
 firebase.initializeApp({
   apiKey: "AIzaSyCdaMeWKKI7P8_sNeVbjs4eRlnufQItlJI",
   authDomain: "video-call-a9749.firebaseapp.com",
@@ -116,18 +124,75 @@ firebase.initializeApp({
   projectId: "video-call-a9749"
 });
 const db = firebase.database();
+const auth = firebase.auth();
 
-// Password
-const PASSWORD = "1008";
-passBtn.onclick = () => {
-  if(passInput.value === PASSWORD){
-    passwordScreen.style.display="none";
-    app.style.display="flex";
-    startApp();
-  } else {
-    passError.textContent = "Wrong Password";
+// Prevent automatic anonymous session interfering
+auth.onAuthStateChanged(user => {
+  if (user && user.isAnonymous) {
+    // If anonymous auto-login exists, sign out so phone auth can be used
+    auth.signOut().catch(()=>{});
+  }
+});
+
+// OTP / Login UI
+const mobileInput = document.getElementById("mobileInput");
+const otpBtn = document.getElementById("otpBtn");
+const otpArea = document.getElementById("otpArea");
+const otpInput = document.getElementById("otpInput");
+const verifyBtn = document.getElementById("verifyBtn");
+const loginError = document.getElementById("loginError");
+let confirmationResult = null;
+
+otpBtn.onclick = async () => {
+  loginError.textContent = "";
+  const number = mobileInput.value.trim();
+  if (!number.match(/^\d{10}$/)) {
+    loginError.textContent = "Enter valid 10-digit number";
+    return;
+  }
+
+  // invisible recaptcha
+  window.recaptchaVerifier = new firebase.auth.RecaptchaVerifier('recaptcha-container', {
+    size: 'invisible'
+  });
+
+  try {
+    confirmationResult = await auth.signInWithPhoneNumber("+91" + number, window.recaptchaVerifier);
+    otpArea.style.display = "flex";
+    loginError.style.color = "#9f9";
+    loginError.textContent = "OTP Sent ✔";
+    setTimeout(()=> loginError.textContent = "", 3000);
+  } catch (err) {
+    loginError.style.color = "#ff8888";
+    loginError.textContent = "OTP Error: " + (err.message || err);
   }
 };
+
+verifyBtn.onclick = async () => {
+  loginError.textContent = "";
+  if (!confirmationResult) {
+    loginError.textContent = "Please request OTP first";
+    return;
+  }
+  const code = otpInput.value.trim();
+  if (!code) {
+    loginError.textContent = "Enter OTP";
+    return;
+  }
+  try {
+    const result = await confirmationResult.confirm(code);
+    // User signed in successfully.
+    document.getElementById("loginScreen").style.display = "none";
+    document.getElementById("app").style.display = "flex";
+    startApp(); // start the WebRTC flow
+  } catch (err) {
+    loginError.textContent = "Invalid OTP!";
+  }
+};
+
+/* ------------------------------
+   WebRTC + App code (your original code)
+   ------------------------------ */
 
 // VARIABLES
 let pc, localStream, screenStream, roomId;
@@ -149,8 +214,10 @@ async function switchCamera(){
   });
   const videoTrackNew = newStream.getVideoTracks()[0];
   const videoTrackOld = localStream.getVideoTracks()[0];
-  const sender = pc.getSenders().find(s => s.track && s.track.kind === "video");
-  await sender.replaceTrack(videoTrackNew);
+  const sender = pc && pc.getSenders && pc.getSenders().find(s => s.track && s.track.kind === "video");
+  if (sender) {
+    await sender.replaceTrack(videoTrackNew);
+  }
   localStream.removeTrack(videoTrackOld);
   videoTrackOld.stop();
   localStream.addTrack(videoTrackNew);
@@ -193,7 +260,13 @@ async function joinRoom(id){
   pc = new RTCPeerConnection();
   localStream.getTracks().forEach(t=>pc.addTrack(t,localStream));
   pc.ontrack = e => remoteVideo.srcObject = e.streams[0];
-  const offer = JSON.parse((await db.ref("rooms/"+id+"/offer").get()).val());
+  const offerSnap = await db.ref("rooms/"+id+"/offer").get();
+  const offerVal = offerSnap.val();
+  if (!offerVal) {
+    alert("Offer not found for room: " + id);
+    return;
+  }
+  const offer = JSON.parse(offerVal);
   await pc.setRemoteDescription(offer);
   const answer = await pc.createAnswer();
   await pc.setLocalDescription(answer);
@@ -308,4 +381,4 @@ localVideo.ondragstart = () => false;
 </script>
 
 </body>
-</html>
+</html
