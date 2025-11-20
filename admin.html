@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Admin Panel - App On/Off</title>
+<script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-database-compat.js"></script>
+<style>
+body{font-family:Arial,sans-serif;text-align:center;padding:50px;background:#f0f0f0;}
+button{padding:15px 25px;font-size:18px;margin:10px;border:none;border-radius:8px;cursor:pointer;}
+.on{background:green;color:white;}
+.off{background:red;color:white;}
+#passDiv{margin-bottom:20px;}
+#passInput{padding:10px;font-size:16px;width:140px;text-align:center;}
+</style>
+</head>
+<body>
+
+<h1>Admin Panel</h1>
+
+<div id="passDiv">
+  <input type="password" id="passInput" placeholder="Enter Admin Pass">
+  <button id="passBtn">Unlock</button>
+  <p id="passError" style="color:red;"></p>
+</div>
+
+<div id="controlDiv" style="display:none;">
+  <button id="onBtn" class="on">Turn ON</button>
+  <button id="offBtn" class="off">Turn OFF</button>
+  <p id="statusText"></p>
+</div>
+
+<script>
+const ADMIN_PASSWORD = "1234"; // Yaha apna password set karo
+
+const firebaseConfig = {
+  apiKey: "AIzaSyCdaMeWKKI7P8_sNeVbjs4eRlnufQItlJI",
+  authDomain: "video-call-a9749.firebaseapp.com",
+  databaseURL: "https://video-call-a9749-default-rtdb.firebaseio.com",
+  projectId: "video-call-a9749",
+  storageBucket: "video-call-a9749.firebasestorage.app",
+  messagingSenderId: "655086083238",
+  appId: "1:655086083238:web:ec14414fb08712aa696867"
+};
+firebase.initializeApp(firebaseConfig);
+const db = firebase.database();
+
+// Password Handling
+const passDiv = document.getElementById('passDiv');
+const passInput = document.getElementById('passInput');
+const passBtn = document.getElementById('passBtn');
+const passError = document.getElementById('passError');
+const controlDiv = document.getElementById('controlDiv');
+
+passBtn.addEventListener('click', ()=>{
+  if(passInput.value === ADMIN_PASSWORD){
+    passDiv.style.display = "none";
+    controlDiv.style.display = "block";
+    initControls();
+  } else {
+    passError.textContent = "Wrong Password!";
+    setTimeout(()=>{passError.textContent="";},2000);
+  }
+});
+
+// App Controls
+function initControls(){
+  const statusText = document.getElementById('statusText');
+  const onBtn = document.getElementById('onBtn');
+  const offBtn = document.getElementById('offBtn');
+
+  function updateStatusUI(status){
+    statusText.textContent = "Current Status: " + status.toUpperCase();
+  }
+
+  db.ref('appStatus').on('value', snap=>{
+    updateStatusUI(snap.val());
+  });
+
+  onBtn.addEventListener('click', ()=>{ db.ref('appStatus').set('on'); });
+  offBtn.addEventListener('click', ()=>{ db.ref('appStatus').set('off'); });
+}
+</script>
+
+</body>
+</html>
